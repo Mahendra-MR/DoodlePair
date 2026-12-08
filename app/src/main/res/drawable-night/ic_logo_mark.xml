@@ -1,0 +1,29 @@
+<!-- Dark-theme variant: the partner half switches from ink to chalk. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="60dp"
+    android:height="40dp"
+    android:viewportWidth="60"
+    android:viewportHeight="40">
+    <group
+        android:translateX="-24"
+        android:translateY="-32">
+        <path
+            android:pathData="M32,63 C40,63 48,58 52,50 C55,43 50,38 46,42 C42,46 47,55 56,56"
+            android:strokeWidth="6"
+            android:strokeColor="#FFFF6B57"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M56,56 C65,57 70,49 76,45"
+            android:strokeWidth="6"
+            android:strokeColor="#FFF4EFE6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FFFF6B57"
+            android:pathData="M25.5,63a6.5,6.5 0,1 1,13 0a6.5,6.5 0,1 1,-13 0z" />
+        <path
+            android:fillColor="#FFF4EFE6"
+            android:pathData="M69.5,45a6.5,6.5 0,1 1,13 0a6.5,6.5 0,1 1,-13 0z" />
+    </group>
+</vector>

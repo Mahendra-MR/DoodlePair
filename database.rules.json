@@ -1,0 +1,34 @@
+{
+  "rules": {
+    "pairs": {
+      "$code": {
+        ".read": "auth != null && (data.child('members/a').val() === auth.uid || data.child('members/b').val() === auth.uid)",
+        "members": {
+          ".read": "auth != null",
+          "$seat": {
+            ".write": "auth != null && ($seat === 'a' || $seat === 'b') && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))",
+            ".validate": "newData.isString()"
+          }
+        },
+        "strokes": {
+          ".write": "auth != null && (root.child('pairs/' + $code + '/members/a').val() === auth.uid || root.child('pairs/' + $code + '/members/b').val() === auth.uid)",
+          "$strokeId": {
+            ".validate": "newData.hasChildren(['authorId', 'color', 'widthRatio', 'points']) && newData.child('authorId').val() === auth.uid && newData.child('points').isString() && newData.child('points').val().length < 100000"
+          }
+        },
+        "notes": {
+          ".write": "auth != null && (root.child('pairs/' + $code + '/members/a').val() === auth.uid || root.child('pairs/' + $code + '/members/b').val() === auth.uid)",
+          "$noteId": {
+            ".validate": "newData.hasChildren(['authorId', 'color', 'text', 'x', 'y', 'sizeRatio']) && newData.child('authorId').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 80"
+          }
+        },
+        "live": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (root.child('pairs/' + $code + '/members/a').val() === auth.uid || root.child('pairs/' + $code + '/members/b').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['authorId', 'color', 'widthRatio', 'points']) && newData.child('authorId').val() === auth.uid && newData.child('points').isString() && newData.child('points').val().length < 100000"
+          }
+        }
+      }
+    }
+  }
+}

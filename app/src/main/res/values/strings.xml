@@ -1,0 +1,85 @@
+<resources>
+    <string name="app_name">Doodle Pair</string>
+    <string name="wallpaper_description">Shows the drawings you and your partner share.</string>
+
+    <!-- Pairing -->
+    <string name="pairing_choose_title">Draw together, from anywhere</string>
+    <string name="pairing_choose_body">Link your phone with your partner\'s. Whatever one of you draws shows up on the other\'s wallpaper.</string>
+    <string name="pairing_create_option_title">Start a new pair</string>
+    <string name="pairing_create_option_description">Get a code to send to your partner.</string>
+    <string name="pairing_join_option_title">I have a code</string>
+    <string name="pairing_join_option_description">Enter the code your partner sent you.</string>
+    <string name="pairing_choose_footer">Only one of you starts a pair. The other one joins with the code.</string>
+    <string name="pairing_create_title">Your pair code</string>
+    <string name="pairing_create_body">Send this code to your partner. On their phone, they tap \"I have a code\" and type it in.</string>
+    <string name="pairing_create_continue">Continue</string>
+    <string name="pairing_share_code">Share code</string>
+    <string name="pairing_new_code">New code</string>
+    <string name="pairing_share_message">Let\'s doodle together! Open Doodle Pair, tap \"I have a code\" and enter %1$s</string>
+    <string name="pairing_join_title">Enter your partner\'s code</string>
+    <string name="pairing_join_body">It\'s the 6-character code on their \"Your pair code\" screen.</string>
+    <string name="pairing_join_hint">Codes never use 0, O, 1 or I.</string>
+    <string name="pairing_code_label">Pair code</string>
+    <string name="pairing_join">Pair</string>
+    <string name="pairing_back">Back</string>
+    <string name="error_pair_full">This code is already used by two phones. Try a new code.</string>
+    <string name="error_join_failed">Couldn\'t pair. Check your internet connection and try again.</string>
+
+    <!-- Home -->
+    <string name="home_title">You\'re paired</string>
+    <string name="home_pair_code_hint">Your partner pairs with this same code.</string>
+    <string name="home_subtitle">Whatever you draw shows up on your partner\'s wallpaper.</string>
+    <string name="home_setup_title">Setup</string>
+    <string name="home_pen_color_title">Pen colour</string>
+    <string name="home_clear_canvas">Clear canvas</string>
+    <string name="home_unpair">Unpair</string>
+    <string name="home_canvas_cleared">Canvas cleared for both of you</string>
+    <string name="error_clear_failed">Couldn\'t clear the canvas. Try again.</string>
+    <string name="clear_dialog_title">Clear the canvas?</string>
+    <string name="clear_dialog_body">This removes every drawing from both phones.</string>
+    <string name="clear_dialog_confirm">Clear</string>
+    <string name="dialog_cancel">Cancel</string>
+
+    <!-- Setup steps -->
+    <string name="setup_done">Done</string>
+    <string name="setup_overlay_title">Draw over other apps</string>
+    <string name="setup_overlay_description">Needed for the floating pen button.</string>
+    <string name="setup_overlay_action">Allow</string>
+    <string name="setup_wallpaper_title">Live wallpaper</string>
+    <string name="setup_wallpaper_description">Choose \"Home and lock screens\" to see drawings on both.</string>
+    <string name="setup_wallpaper_action">Set</string>
+    <string name="setup_pen_title">Floating pen</string>
+    <string name="setup_pen_description">Tap the pen anywhere to draw, tap again to finish. Drag it to move it.</string>
+    <string name="setup_pen_start">Start</string>
+    <string name="setup_pen_stop">Stop</string>
+
+    <!-- Overlay -->
+    <string name="overlay_pen_button_description">Draw for your partner</string>
+    <string name="overlay_finish_button_description">Finish drawing</string>
+    <string name="overlay_channel_name">Floating pen</string>
+    <string name="overlay_notification_title">Floating pen is on</string>
+    <string name="overlay_notification_text">Tap the pen on screen to draw for your partner.</string>
+    <string name="overlay_notification_stop">Stop</string>
+
+    <!-- Drawing toolbar -->
+    <string name="tool_pen">Pen</string>
+    <string name="tool_eraser">Eraser</string>
+    <string name="tool_text">Text</string>
+    <string name="tool_undo">Undo</string>
+    <string name="tool_width">Line thickness</string>
+
+    <!-- Text note -->
+    <string name="text_note_title">Write on the canvas</string>
+    <string name="text_note_hint">Say something nice</string>
+    <string name="text_note_add">Add</string>
+    <string name="error_text_note_failed">Couldn\'t add the text. Try again.</string>
+
+    <!-- Pen width -->
+    <string name="home_pen_width_title">Line thickness</string>
+    <string name="pen_width_thin">Thin</string>
+    <string name="pen_width_medium">Medium</string>
+    <string name="pen_width_bold">Bold</string>
+
+    <!-- Debug only -->
+    <string name="debug_test_crash" translatable="false">Send test crash</string>
+</resources>

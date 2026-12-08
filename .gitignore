@@ -1,0 +1,26 @@
+# Build output
+build/
+.gradle/
+.kotlin/
+.externalNativeBuild/
+.cxx/
+/captures
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Machine-specific paths (Android SDK location)
+/local.properties
+
+# Secrets and per-developer config: never commit these.
+# Firebase config is per project; each developer downloads their own.
+google-services.json
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+keystore.properties
+service-account*.json
