@@ -10,7 +10,9 @@ import com.doodlepair.app.analytics.AnalyticsEvent
 import com.doodlepair.app.analytics.AnalyticsTracker
 import com.doodlepair.app.analytics.AnalyticsUserProperty
 import com.doodlepair.app.crash.CrashReporter
+import com.doodlepair.app.data.export.DrawingExporter
 import com.doodlepair.app.data.local.UserPreferencesRepository
+import com.doodlepair.app.data.model.Partner
 import com.doodlepair.app.data.model.PenStyle
 import com.doodlepair.app.data.repository.CanvasRepository
 import com.doodlepair.app.data.repository.PairingRepository
@@ -22,11 +24,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class HomeUiState(
     val pairCode: String = "",
+    val partner: Partner = Partner.NotJoined,
     val penColor: Int = PenStyle.defaultColor,
     val penWidth: Float = PenStyle.defaultWidth,
     @StringRes val messageRes: Int? = null,
@@ -38,17 +42,29 @@ class HomeViewModel(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val analytics: AnalyticsTracker,
     private val crashReporter: CrashReporter,
+    private val drawingExporter: DrawingExporter,
 ) : ViewModel() {
+
+    /** Ask for the storage permission before [onSaveDrawing] on Android 9 and older. */
+    val needsStoragePermission: Boolean get() = drawingExporter.needsStoragePermission
 
     private val messageRes = MutableStateFlow<Int?>(null)
 
+    private val penStyle = combine(userPreferencesRepository.penColor, userPreferencesRepository.penWidth, ::Pair)
+
     val uiState: StateFlow<HomeUiState> = combine(
         pairingRepository.pairCode.filterNotNull(),
-        userPreferencesRepository.penColor,
-        userPreferencesRepository.penWidth,
+        pairingRepository.observePartner(),
+        penStyle,
         messageRes,
-    ) { pairCode, penColor, penWidth, message ->
-        HomeUiState(pairCode = pairCode, penColor = penColor, penWidth = penWidth, messageRes = message)
+    ) { pairCode, partner, (penColor, penWidth), message ->
+        HomeUiState(
+            pairCode = pairCode,
+            partner = partner,
+            penColor = penColor,
+            penWidth = penWidth,
+            messageRes = message,
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STATE_STOP_TIMEOUT_MS),
@@ -79,6 +95,27 @@ class HomeViewModel(
         }
     }
 
+    fun onSaveDrawing() {
+        viewModelScope.launch {
+            val result = runSuspendCatching {
+                val snapshot = canvasRepository.observeCanvas().first()
+                drawingExporter.saveToGallery(snapshot, userPreferencesRepository.wallpaperBackground.first())
+            }
+            analytics.log(AnalyticsEvent.DrawingSaved(succeeded = result.isSuccess))
+            messageRes.value = result.fold(
+                onSuccess = { R.string.home_drawing_saved },
+                onFailure = {
+                    crashReporter.recordNonFatal(it, "Saving drawing failed")
+                    R.string.error_save_failed
+                },
+            )
+        }
+    }
+
+    fun onStoragePermissionDenied() {
+        messageRes.value = R.string.error_storage_permission
+    }
+
     fun onLeavePair() {
         analytics.log(AnalyticsEvent.PairLeft)
         viewModelScope.launch { pairingRepository.leavePair() }
@@ -103,6 +140,7 @@ class HomeViewModel(
                     userPreferencesRepository = container.userPreferencesRepository,
                     analytics = container.analytics,
                     crashReporter = container.crashReporter,
+                    drawingExporter = container.drawingExporter,
                 )
             }
         }

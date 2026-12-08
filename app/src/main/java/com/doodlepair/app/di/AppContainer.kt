@@ -5,6 +5,8 @@ import com.doodlepair.app.analytics.AnalyticsTracker
 import com.doodlepair.app.analytics.FirebaseAnalyticsTracker
 import com.doodlepair.app.crash.CrashReporter
 import com.doodlepair.app.crash.CrashlyticsCrashReporter
+import com.doodlepair.app.data.export.DrawingExporter
+import com.doodlepair.app.data.export.GalleryDrawingExporter
 import com.doodlepair.app.data.local.UserPreferencesRepository
 import com.doodlepair.app.data.local.userPreferencesDataStore
 import com.doodlepair.app.data.remote.FirebaseAuthDataSource
@@ -37,6 +39,8 @@ class AppContainer(context: Context) {
         userPreferencesRepository = userPreferencesRepository,
         crashReporter = crashReporter,
     )
+
+    val drawingExporter: DrawingExporter = GalleryDrawingExporter(context)
 
     val canvasRepository: CanvasRepository = DefaultCanvasRepository(
         authDataSource = authDataSource,

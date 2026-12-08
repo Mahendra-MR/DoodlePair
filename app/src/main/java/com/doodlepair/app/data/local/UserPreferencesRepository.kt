@@ -3,13 +3,18 @@ package com.doodlepair.app.data.local
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.doodlepair.app.data.model.FadeOption
 import com.doodlepair.app.data.model.PenStyle
+import com.doodlepair.app.data.model.ShortcutOption
+import com.doodlepair.app.data.model.ShortcutSettings
+import com.doodlepair.app.data.model.WallpaperBackground
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -39,6 +44,48 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         .map { it[PEN_WIDTH]?.takeIf { width -> width in PenStyle.widths } ?: PenStyle.defaultWidth }
         .distinctUntilChanged()
 
+    /** This user's optional display name; "" when none is set. */
+    val displayName: Flow<String> = preferences
+        .map { it[DISPLAY_NAME].orEmpty() }
+        .distinctUntilChanged()
+
+    val fadeOption: Flow<FadeOption> = preferences
+        .map { FadeOption.fromKey(it[FADE_OPTION]) }
+        .distinctUntilChanged()
+
+    val wallpaperBackground: Flow<WallpaperBackground> = preferences
+        .map { WallpaperBackground.fromKey(it[WALLPAPER_BACKGROUND]) }
+        .distinctUntilChanged()
+
+    suspend fun saveFadeOption(option: FadeOption) {
+        dataStore.edit { it[FADE_OPTION] = option.key }
+    }
+
+    suspend fun saveWallpaperBackground(background: WallpaperBackground) {
+        dataStore.edit { it[WALLPAPER_BACKGROUND] = background.key }
+    }
+
+    /** Which ways to open and finish drawing are switched on. */
+    val shortcutSettings: Flow<ShortcutSettings> = preferences
+        .map { prefs ->
+            ShortcutSettings(
+                ShortcutOption.entries.mapNotNull { option ->
+                    prefs[shortcutKey(option)]?.let { option to it }
+                }.toMap(),
+            )
+        }
+        .distinctUntilChanged()
+
+    suspend fun saveShortcut(option: ShortcutOption, enabled: Boolean) {
+        dataStore.edit { it[shortcutKey(option)] = enabled }
+    }
+
+    private fun shortcutKey(option: ShortcutOption) = booleanPreferencesKey("shortcut_${option.key}")
+
+    suspend fun saveDisplayName(name: String) {
+        dataStore.edit { it[DISPLAY_NAME] = name }
+    }
+
     suspend fun savePairCode(code: String) {
         dataStore.edit { it[PAIR_CODE] = code }
     }
@@ -59,5 +106,8 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val PAIR_CODE = stringPreferencesKey("pair_code")
         val PEN_COLOR = intPreferencesKey("pen_color")
         val PEN_WIDTH = floatPreferencesKey("pen_width")
+        val DISPLAY_NAME = stringPreferencesKey("display_name")
+        val FADE_OPTION = stringPreferencesKey("fade_option")
+        val WALLPAPER_BACKGROUND = stringPreferencesKey("wallpaper_background")
     }
 }

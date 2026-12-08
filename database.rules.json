@@ -10,6 +10,27 @@
             ".validate": "newData.isString()"
           }
         },
+        "names": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (root.child('pairs/' + $code + '/members/a').val() === auth.uid || root.child('pairs/' + $code + '/members/b').val() === auth.uid)",
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 30"
+          }
+        },
+        "presence": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (root.child('pairs/' + $code + '/members/a').val() === auth.uid || root.child('pairs/' + $code + '/members/b').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['online', 'lastSeen'])",
+            "online": {
+              ".validate": "newData.isBoolean()"
+            },
+            "lastSeen": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
         "strokes": {
           ".write": "auth != null && (root.child('pairs/' + $code + '/members/a').val() === auth.uid || root.child('pairs/' + $code + '/members/b').val() === auth.uid)",
           "$strokeId": {

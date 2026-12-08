@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PointF
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -24,6 +25,7 @@ class DrawingView(context: Context) : View(context) {
         fun onStrokeFinished(points: List<NormalizedPoint>)
         fun onErase(strokeIds: Set<String>, noteIds: Set<String>)
         fun onTextPlacement(position: NormalizedPoint)
+        fun onFinishRequested()
     }
 
     var listener: Listener? = null
@@ -44,6 +46,10 @@ class DrawingView(context: Context) : View(context) {
 
     var penWidthRatio: Float = PenStyle.defaultWidth
 
+    /** Finish gestures the user switched on in Settings. */
+    var finishOnBack: Boolean = true
+    var finishOnTwoFingerTap: Boolean = false
+
     private val renderer = CanvasRenderer()
     private val density = resources.displayMetrics.density
     private val touchTolerancePx = density * TOUCH_TOLERANCE_DP
@@ -60,6 +66,7 @@ class DrawingView(context: Context) : View(context) {
     private var lastTouch = PointF()
     private var downTouch = PointF()
     private var eraserPosition: PointF? = null
+    private var twoFingerTapStart: Long? = null
 
     /** Items erased here but not yet gone from the server; hidden so erasing feels instant. */
     private val hiddenIds = mutableSetOf<String>()
@@ -68,6 +75,16 @@ class DrawingView(context: Context) : View(context) {
 
     init {
         setBackgroundColor(DRAWING_MODE_DIM_COLOR)
+        // Focus lets the layer receive the Back gesture, which finishes drawing.
+        isFocusableInTouchMode = true
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && finishOnBack) {
+            if (event.action == KeyEvent.ACTION_UP) listener?.onFinishRequested()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     fun setSnapshot(snapshot: CanvasSnapshot) {
@@ -87,6 +104,7 @@ class DrawingView(context: Context) : View(context) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (finishOnTwoFingerTap && handleTwoFingerTap(event)) return true
         val handled = when (tool) {
             DrawingTool.Pen -> handlePenTouch(event)
             DrawingTool.Eraser -> handleEraserTouch(event)
@@ -97,6 +115,33 @@ class DrawingView(context: Context) : View(context) {
     }
 
     override fun performClick(): Boolean = super.performClick()
+
+    /**
+     * A quick tap with two fingers finishes drawing. Once a second finger lands, the gesture is
+     * no longer a stroke, so the half-drawn line is dropped.
+     */
+    private fun handleTwoFingerTap(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> twoFingerTapStart = null
+            MotionEvent.ACTION_POINTER_DOWN -> if (event.pointerCount == 2) {
+                twoFingerTapStart = event.eventTime
+                currentPoints.clear()
+                eraserPosition = null
+                invalidate()
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val start = twoFingerTapStart ?: return false
+                twoFingerTapStart = null
+                val isQuickTap = event.eventTime - start <= TWO_FINGER_TAP_TIMEOUT_MS
+                if (event.actionMasked == MotionEvent.ACTION_UP && isQuickTap) listener?.onFinishRequested()
+                // Swallow the lift-off so the pen doesn't turn it into a dot.
+                return true
+            }
+        }
+        // While two fingers are down, moves and lifts belong to this gesture, not to the tools.
+        return twoFingerTapStart != null
+    }
 
     private fun handlePenTouch(event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -203,6 +248,7 @@ class DrawingView(context: Context) : View(context) {
 
     private companion object {
         const val TOUCH_TOLERANCE_DP = 2f
+        const val TWO_FINGER_TAP_TIMEOUT_MS = 400L
         const val ERASER_RADIUS_DP = 16f
         const val DRAWING_MODE_DIM_COLOR = 0x33000000
         const val ERASER_OUTLINE_COLOR = 0xCCF4EFE6.toInt()

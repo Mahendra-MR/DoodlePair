@@ -5,6 +5,7 @@ import com.doodlepair.app.R
 import com.doodlepair.app.analytics.AnalyticsEvent
 import com.doodlepair.app.data.model.NormalizedPoint
 import com.doodlepair.app.data.model.PenStyle
+import com.doodlepair.app.data.model.QuickReactions
 import com.doodlepair.app.data.model.TextNote
 import com.doodlepair.app.testing.FakeAnalyticsTracker
 import com.doodlepair.app.testing.FakeCanvasRepository
@@ -78,6 +79,28 @@ class TextNoteViewModelTest {
         assertEquals(NormalizedPoint(0.25f, 0.75f), note.position)
         assertTrue(viewModel.uiState.value.isSent)
         assertEquals(AnalyticsEvent.TextNoteAdded(length = 8), analytics.events.single())
+    }
+
+    @Test
+    fun `a quick reaction is sent in one tap`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.onSendQuick(reactionIndex = 3)
+        advanceUntilIdle()
+
+        assertEquals(QuickReactions.all[3], canvasRepository.addedNotes.single().text)
+        assertTrue(viewModel.uiState.value.isSent)
+        assertEquals(AnalyticsEvent.QuickReactionSent(reactionIndex = 3), analytics.events.single())
+    }
+
+    @Test
+    fun `an unknown quick reaction is ignored`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.onSendQuick(reactionIndex = QuickReactions.all.size)
+        advanceUntilIdle()
+
+        assertTrue(canvasRepository.addedNotes.isEmpty())
     }
 
     @Test

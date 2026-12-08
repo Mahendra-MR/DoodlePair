@@ -13,6 +13,7 @@ class AnalyticsEventTest {
         AnalyticsEvent.PairJoined(PairMethod.Join),
         AnalyticsEvent.PairJoinFailed(PairMethod.Join, JoinFailureReason.PairFull),
         AnalyticsEvent.PairLeft,
+        AnalyticsEvent.DrawingOpened(DrawSource.HomeScreenDoubleTap),
         AnalyticsEvent.FloatingPenStarted,
         AnalyticsEvent.FloatingPenStopped,
         AnalyticsEvent.DrawingSessionEnded(strokeCount = 3),
@@ -23,6 +24,8 @@ class AnalyticsEventTest {
         AnalyticsEvent.PenColorSelected(colorIndex = 1),
         AnalyticsEvent.PenWidthSelected(widthIndex = 2),
         AnalyticsEvent.CanvasCleared(succeeded = false),
+        AnalyticsEvent.DrawingSaved(succeeded = true),
+        AnalyticsEvent.QuickReactionSent(reactionIndex = 0),
     )
 
     // Firebase rejects names that break these rules, silently dropping the event.
@@ -55,6 +58,13 @@ class AnalyticsEventTest {
         val event = AnalyticsEvent.PairJoinFailed(PairMethod.Create, JoinFailureReason.Error)
 
         assertEquals(mapOf("method" to "create", "reason" to "error"), event.params)
+    }
+
+    @Test
+    fun `draw sources round-trip through their stored value`() {
+        DrawSource.entries.forEach { assertEquals(it, DrawSource.fromValue(it.value)) }
+        assertEquals(DrawSource.PenButton, DrawSource.fromValue(null))
+        assertEquals(DrawSource.PenButton, DrawSource.fromValue("unknown"))
     }
 
     @Test

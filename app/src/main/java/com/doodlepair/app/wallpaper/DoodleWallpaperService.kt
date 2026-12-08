@@ -1,11 +1,20 @@
 package com.doodlepair.app.wallpaper
 
+import android.app.WallpaperManager
+import android.os.Bundle
+import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
+import android.view.ViewConfiguration
 import android.view.SurfaceHolder
+import com.doodlepair.app.analytics.DrawSource
 import com.doodlepair.app.appContainer
 import com.doodlepair.app.data.model.CanvasSnapshot
+import com.doodlepair.app.data.model.FadeOption
+import com.doodlepair.app.data.model.ShortcutOption
+import com.doodlepair.app.data.model.WallpaperBackground
 import com.doodlepair.app.rendering.CanvasRenderer
-import com.doodlepair.app.rendering.DotGridBackground
+import com.doodlepair.app.shortcut.DrawShortcutActivity
+import com.doodlepair.app.rendering.BackgroundRenderer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,9 +36,16 @@ class DoodleWallpaperService : WallpaperService() {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         private val isVisible = MutableStateFlow(false)
         private val renderer = CanvasRenderer()
-        private val background = DotGridBackground(resources.displayMetrics.density)
+        private val background = BackgroundRenderer(resources.displayMetrics.density)
+        private var backgroundStyle = WallpaperBackground.default
+        private var fadeOption = FadeOption.default
 
         private var snapshot = CanvasSnapshot.EMPTY
+        private var isDoubleTapEnabled = ShortcutOption.DoubleTapHome.enabledByDefault
+        private val doubleTapDetector = DoubleTapDetector(
+            timeoutMillis = ViewConfiguration.getDoubleTapTimeout().toLong(),
+            slopPx = ViewConfiguration.get(this@DoodleWallpaperService).scaledDoubleTapSlop.toFloat(),
+        )
         private var surfaceWidth = 0
         private var surfaceHeight = 0
         private var isSurfaceReady = false
@@ -37,6 +53,8 @@ class DoodleWallpaperService : WallpaperService() {
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
             observeCanvasWhileVisible()
+            observeDoubleTapSetting()
+            observeLookSettings()
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
@@ -55,6 +73,23 @@ class DoodleWallpaperService : WallpaperService() {
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             isSurfaceReady = false
             super.onSurfaceDestroyed(holder)
+        }
+
+        /** The launcher reports taps on empty home screen space; a double tap opens drawing. */
+        override fun onCommand(
+            action: String?,
+            x: Int,
+            y: Int,
+            z: Int,
+            extras: Bundle?,
+            resultRequested: Boolean,
+        ): Bundle? {
+            val isDoubleTap = action == WallpaperManager.COMMAND_TAP && !isPreview && isDoubleTapEnabled &&
+                doubleTapDetector.onTap(x.toFloat(), y.toFloat(), SystemClock.uptimeMillis())
+            if (isDoubleTap) {
+                startActivity(DrawShortcutActivity.newIntent(this@DoodleWallpaperService, DrawSource.HomeScreenDoubleTap))
+            }
+            return super.onCommand(action, x, y, z, extras, resultRequested)
         }
 
         override fun onDestroy() {
@@ -77,14 +112,37 @@ class DoodleWallpaperService : WallpaperService() {
                 .launchIn(scope)
         }
 
+        private fun observeLookSettings() {
+            val preferences = applicationContext.appContainer.userPreferencesRepository
+            preferences.wallpaperBackground
+                .onEach {
+                    backgroundStyle = it
+                    drawFrame()
+                }
+                .launchIn(scope)
+            preferences.fadeOption
+                .onEach {
+                    fadeOption = it
+                    drawFrame()
+                }
+                .launchIn(scope)
+        }
+
+        private fun observeDoubleTapSetting() {
+            applicationContext.appContainer.userPreferencesRepository.shortcutSettings
+                .onEach { isDoubleTapEnabled = it.isEnabled(ShortcutOption.DoubleTapHome) }
+                .launchIn(scope)
+        }
+
         private fun drawFrame() {
             if (!isSurfaceReady || surfaceWidth == 0 || surfaceHeight == 0) return
             val canvas = surfaceHolder.lockCanvas() ?: return
             try {
                 val width = surfaceWidth.toFloat()
                 val height = surfaceHeight.toFloat()
-                background.draw(canvas, width, height)
-                renderer.draw(canvas, snapshot, width, height)
+                background.draw(canvas, width, height, backgroundStyle)
+                // Fading is re-evaluated on every frame, so each time the wallpaper is shown.
+                renderer.draw(canvas, snapshot, width, height, fadeLifetimeMillis = fadeOption.lifetimeMillis)
             } finally {
                 surfaceHolder.unlockCanvasAndPost(canvas)
             }

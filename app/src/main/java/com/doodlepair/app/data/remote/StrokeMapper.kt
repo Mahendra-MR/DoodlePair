@@ -29,6 +29,7 @@ internal object StrokeMapper {
         val encodedPoints = snapshot.child(POINTS).getValue(String::class.java).orEmpty()
         val points = PointCodec.decode(encodedPoints)
         if (points.isEmpty()) return null
-        return Stroke(id, authorId, color.toInt(), widthRatio.toFloat(), points)
+        val createdAt = snapshot.child(CREATED_AT).getValue(Long::class.java)
+        return Stroke(id, authorId, color.toInt(), widthRatio.toFloat(), points, createdAt)
     }
 }

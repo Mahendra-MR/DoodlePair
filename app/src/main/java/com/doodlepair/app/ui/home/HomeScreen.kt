@@ -1,6 +1,7 @@
 package com.doodlepair.app.ui.home
 
 import android.Manifest
+import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,17 +30,17 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -56,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -68,16 +71,38 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.doodlepair.app.BuildConfig
 import com.doodlepair.app.R
+import com.doodlepair.app.data.model.Partner
 import com.doodlepair.app.data.model.PenStyle
+import com.doodlepair.app.data.model.Presence
 import com.doodlepair.app.overlay.OverlayService
+import com.doodlepair.app.ui.components.BrandCard
 import com.doodlepair.app.ui.components.PairCodeBoxes
+import com.doodlepair.app.ui.components.RowDivider
+import com.doodlepair.app.ui.components.SectionTitle
+import com.doodlepair.app.ui.components.SettingRow
+import com.doodlepair.app.ui.pairing.sharePairCode
+import com.doodlepair.app.ui.settings.SettingsRoute
 import com.doodlepair.app.ui.theme.DoodlePairTheme
 
 // Every pen colour is bright, so a dark check reads on all of them in both themes.
 private val SwatchCheckColor = Color(0xFF16181C)
 
 @Composable
-fun HomeRoute(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory)) {
+fun HomeRoute() {
+    // Settings is a sub-screen of Home; a saved flag keeps it open across rotation.
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    if (showSettings) {
+        SettingsRoute(onBack = { showSettings = false })
+    } else {
+        HomeContent(onOpenSettings = { showSettings = true })
+    }
+}
+
+@Composable
+private fun HomeContent(
+    onOpenSettings: () -> Unit,
+    viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
+) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isPenRunning by OverlayService.isRunning.collectAsStateWithLifecycle()
@@ -88,6 +113,9 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Facto
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { OverlayService.start(context) }
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) viewModel.onSaveDrawing() else viewModel.onStoragePermissionDenied() }
 
     // Permissions and wallpaper change in system settings, so re-check on every return.
     LifecycleResumeEffect(Unit) {
@@ -109,6 +137,7 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Facto
         snackbarHostState = snackbarHostState,
         onAllowOverlay = { DeviceSetup.openOverlayPermissionSettings(context) },
         onSetWallpaper = { DeviceSetup.openLiveWallpaperPicker(context) },
+        onAllowBattery = { DeviceSetup.openBatterySettings(context) },
         onTogglePen = {
             when {
                 isPenRunning -> OverlayService.stop(context)
@@ -119,7 +148,16 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Facto
         },
         onPenColorSelected = viewModel::onPenColorSelected,
         onPenWidthSelected = viewModel::onPenWidthSelected,
+        onShareCode = { sharePairCode(context, uiState.pairCode) },
+        onOpenSettings = onOpenSettings,
         onClearCanvas = viewModel::onClearCanvas,
+        onSaveDrawing = {
+            if (viewModel.needsStoragePermission && !DeviceSetup.hasStoragePermission(context)) {
+                storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            } else {
+                viewModel.onSaveDrawing()
+            }
+        },
         onLeavePair = {
             OverlayService.stop(context)
             viewModel.onLeavePair()
@@ -135,10 +173,14 @@ fun HomeScreen(
     snackbarHostState: SnackbarHostState,
     onAllowOverlay: () -> Unit,
     onSetWallpaper: () -> Unit,
+    onAllowBattery: () -> Unit,
     onTogglePen: () -> Unit,
     onPenColorSelected: (Int) -> Unit,
     onPenWidthSelected: (Float) -> Unit,
+    onShareCode: () -> Unit,
+    onOpenSettings: () -> Unit,
     onClearCanvas: () -> Unit,
+    onSaveDrawing: () -> Unit,
     onLeavePair: () -> Unit,
 ) {
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
@@ -151,9 +193,12 @@ fun HomeScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 32.dp),
         ) {
-            HomeHeader()
+            HomeHeader(partner = uiState.partner, onOpenSettings = onOpenSettings)
             Spacer(Modifier.height(24.dp))
-            PairCodeCard(pairCode = uiState.pairCode)
+            when (val partner = uiState.partner) {
+                Partner.NotJoined -> WaitingForPartnerCard(pairCode = uiState.pairCode, onShareCode = onShareCode)
+                is Partner.Joined -> PartnerCard(partner = partner)
+            }
 
             SectionTitle(stringResource(R.string.home_setup_title))
             SetupCard(
@@ -161,6 +206,7 @@ fun HomeScreen(
                 isPenRunning = isPenRunning,
                 onAllowOverlay = onAllowOverlay,
                 onSetWallpaper = onSetWallpaper,
+                onAllowBattery = onAllowBattery,
                 onTogglePen = onTogglePen,
             )
 
@@ -179,7 +225,11 @@ fun HomeScreen(
             )
 
             Spacer(Modifier.height(32.dp))
-            CanvasActions(onClearCanvas = { showClearDialog = true }, onLeavePair = onLeavePair)
+            CanvasActions(
+                onSaveDrawing = onSaveDrawing,
+                onClearCanvas = { showClearDialog = true },
+                onLeavePair = onLeavePair,
+            )
             if (BuildConfig.DEBUG) TestCrashButton()
         }
     }
@@ -196,36 +246,43 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeHeader() {
-    Image(
-        painter = painterResource(R.drawable.ic_logo_mark),
-        contentDescription = null,
-        modifier = Modifier.size(width = 48.dp, height = 32.dp),
-    )
+private fun partnerName(partner: Partner.Joined): String =
+    partner.name ?: stringResource(R.string.home_partner_fallback)
+
+@Composable
+private fun HomeHeader(partner: Partner, onOpenSettings: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Image(
+            painter = painterResource(R.drawable.ic_logo_mark),
+            contentDescription = null,
+            modifier = Modifier.size(width = 48.dp, height = 32.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = onOpenSettings, modifier = Modifier.offset(x = 12.dp)) {
+            Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings_title))
+        }
+    }
     Spacer(Modifier.height(20.dp))
-    Text(text = stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
+    val title = when (partner) {
+        Partner.NotJoined -> stringResource(R.string.home_title_waiting)
+        is Partner.Joined -> stringResource(R.string.home_title_paired_with, partnerName(partner))
+    }
+    val subtitle = when (partner) {
+        Partner.NotJoined -> stringResource(R.string.home_subtitle_waiting)
+        is Partner.Joined -> stringResource(R.string.home_subtitle)
+    }
+    Text(text = title, style = MaterialTheme.typography.headlineMedium)
     Spacer(Modifier.height(4.dp))
     Text(
-        text = stringResource(R.string.home_subtitle),
+        text = subtitle,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
+/** Shown until the partner joins: the code is still needed so it can be sent to them. */
 @Composable
-private fun BrandCard(content: @Composable () -> Unit) {
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-        ),
-    ) {
-        content()
-    }
-}
-
-@Composable
-private fun PairCodeCard(pairCode: String) {
+private fun WaitingForPartnerCard(pairCode: String, onShareCode: () -> Unit) {
     BrandCard {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
@@ -241,7 +298,83 @@ private fun PairCodeCard(pairCode: String) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = onShareCode) {
+                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.pairing_share_code))
+            }
         }
+    }
+}
+
+/** Once the partner has joined, the code is no longer useful, so show who they are instead. */
+@Composable
+private fun PartnerCard(partner: Partner.Joined) {
+    val name = partner.name ?: stringResource(R.string.home_partner_card_fallback)
+    BrandCard {
+        Row(
+            modifier = Modifier.padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (partner.name != null) {
+                    Text(
+                        text = partner.name.first().uppercase(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Favorite,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = name, style = MaterialTheme.typography.titleMedium)
+                PresenceLabel(presence = partner.presence)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PresenceLabel(presence: Presence?) {
+    val isOnline = presence?.isOnline ?: true
+    val lastSeen = presence?.lastSeenMillis
+    val text = when {
+        presence == null -> stringResource(R.string.home_partner_connected)
+        isOnline -> stringResource(R.string.home_partner_online)
+        lastSeen != null -> stringResource(
+            R.string.home_partner_last_seen,
+            DateUtils.getRelativeTimeSpanString(lastSeen, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS),
+        )
+        else -> stringResource(R.string.home_partner_offline)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .background(
+                    if (isOnline) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline,
+                    CircleShape,
+                ),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -251,10 +384,11 @@ private fun SetupCard(
     isPenRunning: Boolean,
     onAllowOverlay: () -> Unit,
     onSetWallpaper: () -> Unit,
+    onAllowBattery: () -> Unit,
     onTogglePen: () -> Unit,
 ) {
     BrandCard {
-        SetupRow(
+        SettingRow(
             icon = Icons.Rounded.Settings,
             title = stringResource(R.string.setup_overlay_title),
             description = stringResource(R.string.setup_overlay_description),
@@ -265,8 +399,8 @@ private fun SetupCard(
                 SetupActionButton(text = stringResource(R.string.setup_overlay_action), onClick = onAllowOverlay)
             }
         }
-        SetupDivider()
-        SetupRow(
+        RowDivider()
+        SettingRow(
             icon = Icons.Rounded.Home,
             title = stringResource(R.string.setup_wallpaper_title),
             description = stringResource(R.string.setup_wallpaper_description),
@@ -277,8 +411,10 @@ private fun SetupCard(
                 SetupActionButton(text = stringResource(R.string.setup_wallpaper_action), onClick = onSetWallpaper)
             }
         }
-        SetupDivider()
-        SetupRow(
+        RowDivider()
+        BatteryRow(setupStatus = setupStatus, onAllowBattery = onAllowBattery)
+        RowDivider()
+        SettingRow(
             icon = Icons.Rounded.Edit,
             title = stringResource(R.string.setup_pen_title),
             description = stringResource(R.string.setup_pen_description),
@@ -299,43 +435,22 @@ private fun SetupCard(
 }
 
 @Composable
-private fun SetupRow(
-    icon: ImageVector,
-    title: String,
-    description: String,
-    action: @Composable () -> Unit,
-) {
-    Row(
-        modifier = Modifier.padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.titleSmall)
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        action()
+private fun BatteryRow(setupStatus: SetupStatus, onAllowBattery: () -> Unit) {
+    val description = buildString {
+        append(stringResource(R.string.setup_battery_description))
+        if (setupStatus.needsAutostartHint) append(' ').append(stringResource(R.string.setup_battery_autostart_hint))
     }
-}
-
-@Composable
-private fun SetupDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = 70.dp),
-        color = MaterialTheme.colorScheme.outlineVariant,
-    )
+    SettingRow(
+        icon = ImageVector.vectorResource(R.drawable.ic_battery),
+        title = stringResource(R.string.setup_battery_title),
+        description = description,
+    ) {
+        if (setupStatus.isBatteryUnrestricted) {
+            DoneLabel()
+        } else {
+            SetupActionButton(text = stringResource(R.string.setup_battery_action), onClick = onAllowBattery)
+        }
+    }
 }
 
 @Composable
@@ -361,15 +476,6 @@ private fun DoneLabel() {
             style = MaterialTheme.typography.labelLarge,
         )
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(top = 32.dp, bottom = 12.dp),
-    )
 }
 
 @Composable
@@ -482,7 +588,18 @@ private fun PenWidthOption(
 }
 
 @Composable
-private fun CanvasActions(onClearCanvas: () -> Unit, onLeavePair: () -> Unit) {
+private fun CanvasActions(onSaveDrawing: () -> Unit, onClearCanvas: () -> Unit, onLeavePair: () -> Unit) {
+    OutlinedButton(
+        onClick = onSaveDrawing,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_save), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(stringResource(R.string.home_save_drawing))
+    }
+    Spacer(Modifier.height(8.dp))
     OutlinedButton(
         onClick = onClearCanvas,
         modifier = Modifier
@@ -546,16 +663,20 @@ private fun ClearCanvasDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 private fun HomeScreenPreview() {
     DoodlePairTheme {
         HomeScreen(
-            uiState = HomeUiState(pairCode = "K7QH2M"),
+            uiState = HomeUiState(pairCode = "K7QH2M", partner = Partner.Joined("Priya")),
             setupStatus = SetupStatus(canDrawOverlays = true),
             isPenRunning = false,
             snackbarHostState = remember { SnackbarHostState() },
             onAllowOverlay = {},
             onSetWallpaper = {},
+            onAllowBattery = {},
             onTogglePen = {},
             onPenColorSelected = {},
             onPenWidthSelected = {},
+            onShareCode = {},
+            onOpenSettings = {},
             onClearCanvas = {},
+            onSaveDrawing = {},
             onLeavePair = {},
         )
     }

@@ -23,11 +23,24 @@
     <string name="pairing_join">Pair</string>
     <string name="pairing_back">Back</string>
     <string name="error_pair_full">This code is already used by two phones. Try a new code.</string>
+    <string name="error_pair_not_found">No pair uses this code yet. Check it with your partner, or start a new pair.</string>
+    <string name="error_code_taken">This code is already in use. Tap New code to get another.</string>
     <string name="error_join_failed">Couldn\'t pair. Check your internet connection and try again.</string>
 
     <!-- Home -->
-    <string name="home_title">You\'re paired</string>
     <string name="home_pair_code_hint">Your partner pairs with this same code.</string>
+    <string name="home_title_waiting">Almost there</string>
+    <string name="home_title_paired_with">Paired with %1$s</string>
+    <string name="home_subtitle_waiting">Share your code. Once your partner joins, you can start drawing for each other.</string>
+    <string name="home_partner_fallback">your partner</string>
+    <string name="home_partner_card_fallback">Your partner</string>
+    <string name="home_partner_connected">Connected</string>
+    <string name="home_name_label">Your name</string>
+    <string name="home_name_empty">Add a name your partner will see</string>
+    <string name="home_name_add">Add</string>
+    <string name="home_name_edit">Edit</string>
+    <string name="home_name_dialog_body">Your partner sees this instead of a pair code. Leave it empty to stay anonymous.</string>
+    <string name="dialog_save">Save</string>
     <string name="home_subtitle">Whatever you draw shows up on your partner\'s wallpaper.</string>
     <string name="home_setup_title">Setup</string>
     <string name="home_pen_color_title">Pen colour</string>
@@ -48,8 +61,8 @@
     <string name="setup_wallpaper_title">Live wallpaper</string>
     <string name="setup_wallpaper_description">Choose \"Home and lock screens\" to see drawings on both.</string>
     <string name="setup_wallpaper_action">Set</string>
-    <string name="setup_pen_title">Floating pen</string>
-    <string name="setup_pen_description">Tap the pen anywhere to draw, tap again to finish. Drag it to move it.</string>
+    <string name="setup_pen_title">Draw from anywhere</string>
+    <string name="setup_pen_description">Double-tap your home screen to draw. Start also adds a Draw button to your notifications.</string>
     <string name="setup_pen_start">Start</string>
     <string name="setup_pen_stop">Stop</string>
 
@@ -60,6 +73,13 @@
     <string name="overlay_notification_title">Floating pen is on</string>
     <string name="overlay_notification_text">Tap the pen on screen to draw for your partner.</string>
     <string name="overlay_notification_stop">Stop</string>
+    <string name="overlay_notification_draw">Draw</string>
+    <string name="overlay_notification_finish">Finish drawing</string>
+
+    <!-- Quick Settings tile -->
+    <string name="tile_label">Doodle</string>
+    <string name="tile_subtitle_draw">Tap to draw</string>
+    <string name="tile_subtitle_finish">Tap to finish</string>
 
     <!-- Drawing toolbar -->
     <string name="tool_pen">Pen</string>
@@ -79,6 +99,53 @@
     <string name="pen_width_thin">Thin</string>
     <string name="pen_width_medium">Medium</string>
     <string name="pen_width_bold">Bold</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_profile_section">Profile</string>
+    <string name="home_partner_online">Online now</string>
+    <string name="home_partner_offline">Offline</string>
+    <string name="home_partner_last_seen">Last seen %1$s</string>
+    <string name="widget_draw_label">Draw</string>
+    <string name="widget_description">Start a doodle for your partner in one tap.</string>
+    <string name="home_save_drawing">Save to gallery</string>
+    <string name="home_drawing_saved">Saved to Pictures › Doodle Pair</string>
+    <string name="error_save_failed">Couldn\'t save the drawing. Try again.</string>
+    <string name="error_storage_permission">Allow storage access to save drawings.</string>
+    <string name="setup_battery_title">Keep running</string>
+    <string name="setup_battery_description">Stop battery saver from pausing new drawings.</string>
+    <string name="setup_battery_autostart_hint">On this phone, also turn on Autostart for Doodle Pair in its settings.</string>
+    <string name="setup_battery_action">Allow</string>
+    <string name="settings_wallpaper_section">Wallpaper</string>
+    <string name="settings_background_title">Background</string>
+    <string name="background_dot_grid">Dots</string>
+    <string name="background_graph_paper">Grid</string>
+    <string name="background_plain">Plain</string>
+    <string name="settings_fade_title">Fade old drawings</string>
+    <string name="settings_fade_description">Drawings slowly fade and then disappear, so the wallpaper never gets crowded.</string>
+    <string name="fade_never">Never</string>
+    <string name="fade_one_day">After a day</string>
+    <string name="fade_one_week">After a week</string>
+    <string name="settings_open_section">Open drawing</string>
+    <string name="settings_finish_section">Finish drawing</string>
+    <string name="settings_double_tap_title">Double-tap your home screen</string>
+    <string name="settings_double_tap_description">Tap an empty spot twice to start drawing. Works while Doodle Pair is your wallpaper.</string>
+    <string name="settings_tile_title">Quick Settings tile</string>
+    <string name="settings_tile_description">Pull down the notification shade and tap Doodle to draw from any app.</string>
+    <string name="settings_tile_description_manual">Edit your Quick Settings and add the Doodle tile to draw from any app.</string>
+    <string name="settings_tile_add">Add</string>
+    <string name="settings_floating_pen_title">Floating pen button</string>
+    <string name="settings_floating_pen_description">Keep a pen button on screen at all times.</string>
+    <string name="settings_notification_title">Draw button in notification</string>
+    <string name="settings_notification_description">Pull down the notification shade and tap Draw.</string>
+    <string name="settings_finish_done_title">Done button</string>
+    <string name="settings_finish_done_description">Tap ✓ on the drawing toolbar. Always on.</string>
+    <string name="settings_finish_back_title">Back gesture</string>
+    <string name="settings_finish_back_description">Swipe back, or press the back button, to finish.</string>
+    <string name="settings_finish_two_finger_title">Two-finger tap</string>
+    <string name="settings_finish_two_finger_description">Tap the screen with two fingers at once to finish.</string>
+    <string name="settings_finish_tile_title">Doodle tile</string>
+    <string name="settings_finish_tile_description">Tap the Quick Settings tile again to finish. Always on.</string>
 
     <!-- Debug only -->
     <string name="debug_test_crash" translatable="false">Send test crash</string>

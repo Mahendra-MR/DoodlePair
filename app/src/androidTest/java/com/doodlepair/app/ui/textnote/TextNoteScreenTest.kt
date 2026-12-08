@@ -31,6 +31,7 @@ class TextNoteScreenTest {
                     uiState = state,
                     onTextChange = {},
                     onSend = { calls += "send" },
+                    onSendQuick = { calls += "quick$it" },
                     onDismiss = { calls += "dismiss" },
                 )
             }

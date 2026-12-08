@@ -1,6 +1,7 @@
 package com.doodlepair.app.rendering
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import com.doodlepair.app.data.model.NormalizedPoint
@@ -16,8 +17,17 @@ class StrokeRenderer {
     }
     private val path = Path()
 
-    fun drawStrokes(canvas: Canvas, strokes: List<Stroke>, width: Float, height: Float) {
-        strokes.forEach { drawStroke(canvas, it.points, it.color, it.widthRatio, width, height) }
+    fun drawStrokes(
+        canvas: Canvas,
+        strokes: List<Stroke>,
+        width: Float,
+        height: Float,
+        alphaOf: (Stroke) -> Float = { 1f },
+    ) {
+        strokes.forEach { stroke ->
+            val alpha = alphaOf(stroke)
+            if (alpha > 0f) drawStroke(canvas, stroke.points, stroke.color, stroke.widthRatio, width, height, alpha)
+        }
     }
 
     fun drawStroke(
@@ -27,10 +37,12 @@ class StrokeRenderer {
         widthRatio: Float,
         width: Float,
         height: Float,
+        alpha: Float = 1f,
     ) {
         if (points.isEmpty()) return
         buildSmoothPath(points, width, height)
         paint.color = color
+        paint.alpha = (alpha * Color.alpha(color)).toInt()
         paint.strokeWidth = widthRatio * width
         canvas.drawPath(path, paint)
     }

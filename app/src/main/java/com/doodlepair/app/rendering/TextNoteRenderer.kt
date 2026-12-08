@@ -1,6 +1,7 @@
 package com.doodlepair.app.rendering
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
@@ -15,8 +16,9 @@ class TextNoteRenderer {
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
-    fun draw(canvas: Canvas, note: TextNote, width: Float, height: Float) {
+    fun draw(canvas: Canvas, note: TextNote, width: Float, height: Float, alpha: Float = 1f) {
         val layout = layoutFor(note, width)
+        paint.alpha = (alpha * Color.alpha(note.color)).toInt()
         val bounds = boundsOf(note, layout, width, height)
         canvas.save()
         canvas.translate(bounds.left, bounds.top)

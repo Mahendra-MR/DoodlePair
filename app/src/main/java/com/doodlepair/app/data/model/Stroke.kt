@@ -11,4 +11,6 @@ data class Stroke(
     /** Line width as a fraction of the canvas width. */
     val widthRatio: Float,
     val points: List<NormalizedPoint>,
+    /** Server time it was saved; null until the server confirms, and for live strokes. */
+    val createdAt: Long? = null,
 )

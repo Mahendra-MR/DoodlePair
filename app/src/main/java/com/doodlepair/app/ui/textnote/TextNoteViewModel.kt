@@ -13,6 +13,7 @@ import com.doodlepair.app.analytics.AnalyticsTracker
 import com.doodlepair.app.crash.CrashReporter
 import com.doodlepair.app.data.local.UserPreferencesRepository
 import com.doodlepair.app.data.model.NormalizedPoint
+import com.doodlepair.app.data.model.QuickReactions
 import com.doodlepair.app.data.model.TextNote
 import com.doodlepair.app.data.repository.CanvasRepository
 import com.doodlepair.app.ui.appContainer
@@ -55,15 +56,24 @@ class TextNoteViewModel(
     }
 
     fun onSend() {
-        val text = _uiState.value.text.trim()
         if (!_uiState.value.canSend) return
+        val text = _uiState.value.text.trim()
+        send(text, AnalyticsEvent.TextNoteAdded(text.length))
+    }
 
+    fun onSendQuick(reactionIndex: Int) {
+        val text = QuickReactions.all.getOrNull(reactionIndex) ?: return
+        if (_uiState.value.isSending) return
+        send(text, AnalyticsEvent.QuickReactionSent(reactionIndex))
+    }
+
+    private fun send(text: String, event: AnalyticsEvent) {
         _uiState.update { it.copy(isSending = true, errorMessage = null) }
         viewModelScope.launch {
             val color = userPreferencesRepository.penColor.first()
             runSuspendCatching { canvasRepository.addTextNote(text, color, position) }
                 .onSuccess {
-                    analytics.log(AnalyticsEvent.TextNoteAdded(text.length))
+                    analytics.log(event)
                     _uiState.update { it.copy(isSending = false, isSent = true) }
                 }
                 .onFailure { error ->

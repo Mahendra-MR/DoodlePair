@@ -78,8 +78,12 @@ class PairingViewModel(
 
         _uiState.update { it.copy(isJoining = true, errorMessage = null) }
         viewModelScope.launch {
-            val result = pairingRepository.joinPair(state.code)
-            logJoinResult(result, state.step.toPairMethod())
+            val method = state.step.toPairMethod()
+            val result = when (method) {
+                PairMethod.Create -> pairingRepository.createPair(state.code)
+                PairMethod.Join -> pairingRepository.joinPair(state.code)
+            }
+            logJoinResult(result, method)
             // On success the app switches to the home screen, driven by the saved pair code.
             _uiState.update { it.copy(isJoining = false, errorMessage = errorMessageFor(result)) }
         }
@@ -89,6 +93,8 @@ class PairingViewModel(
         val event = when (result) {
             JoinPairResult.Success -> AnalyticsEvent.PairJoined(method)
             JoinPairResult.PairFull -> AnalyticsEvent.PairJoinFailed(method, JoinFailureReason.PairFull)
+            JoinPairResult.PairNotFound -> AnalyticsEvent.PairJoinFailed(method, JoinFailureReason.PairNotFound)
+            JoinPairResult.CodeTaken -> AnalyticsEvent.PairJoinFailed(method, JoinFailureReason.CodeTaken)
             is JoinPairResult.Failure -> AnalyticsEvent.PairJoinFailed(method, JoinFailureReason.Error)
         }
         analytics.log(event)
@@ -101,6 +107,8 @@ class PairingViewModel(
     private fun errorMessageFor(result: JoinPairResult): Int? = when (result) {
         JoinPairResult.Success -> null
         JoinPairResult.PairFull -> R.string.error_pair_full
+        JoinPairResult.PairNotFound -> R.string.error_pair_not_found
+        JoinPairResult.CodeTaken -> R.string.error_code_taken
         is JoinPairResult.Failure -> {
             crashReporter.recordNonFatal(result.cause, "Joining pair failed")
             R.string.error_join_failed

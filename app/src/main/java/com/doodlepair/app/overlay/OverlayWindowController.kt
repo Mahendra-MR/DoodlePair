@@ -29,6 +29,7 @@ class OverlayWindowController(
         fun onTextRequested(position: NormalizedPoint)
         fun onUndo()
         fun onPenWidthToggled()
+        fun onPenButtonTapped()
     }
 
     private val windowManager = context.getSystemService(WindowManager::class.java)
@@ -38,12 +39,41 @@ class OverlayWindowController(
     private val toolbar = DrawingToolbar(context, this)
 
     private var isPenButtonShown = false
+    private var isPenButtonEnabled = false
     private var isDrawing = false
 
-    fun showPenButton() {
+    /** Whether the floating pen button sits on screen while not drawing. */
+    fun setPenButtonEnabled(enabled: Boolean) {
+        isPenButtonEnabled = enabled
+        if (isDrawing) return
+        if (enabled) showPenButton() else hidePenButton()
+    }
+
+    val isDrawingOpen: Boolean get() = isDrawing
+
+    /** Opens the drawing layer; used by the pen button and by the hidden shortcuts. */
+    fun openDrawing() {
+        if (isDrawing) return
+        hidePenButton()
+        drawingView.tool = DrawingTool.Pen
+        toolbar.setSelectedTool(DrawingTool.Pen)
+        windowManager.addView(drawingView, createDrawingParams())
+        windowManager.addView(toolbar, createToolbarParams())
+        drawingView.requestFocus()
+        isDrawing = true
+        listener.onDrawingModeChanged(isDrawing = true)
+    }
+
+    private fun showPenButton() {
         if (isPenButtonShown) return
         windowManager.addView(penButton, penButtonParams)
         isPenButtonShown = true
+    }
+
+    private fun hidePenButton() {
+        if (!isPenButtonShown) return
+        removeView(penButton)
+        isPenButtonShown = false
     }
 
     fun setSnapshot(snapshot: CanvasSnapshot) {
@@ -81,7 +111,7 @@ class OverlayWindowController(
 
     override fun onTextPlacement(position: NormalizedPoint) {
         // The keyboard can't reach an overlay window, so typing happens in an activity below it.
-        stopDrawing()
+        closeDrawing()
         listener.onTextRequested(position)
     }
 
@@ -95,26 +125,21 @@ class OverlayWindowController(
 
     override fun onPenWidthToggled() = listener.onPenWidthToggled()
 
-    override fun onDone() = stopDrawing()
+    override fun onDone() = closeDrawing()
 
-    private fun startDrawing() {
-        if (isDrawing) return
-        removeView(penButton)
-        isPenButtonShown = false
-        drawingView.tool = DrawingTool.Pen
-        toolbar.setSelectedTool(DrawingTool.Pen)
-        windowManager.addView(drawingView, createDrawingParams())
-        windowManager.addView(toolbar, createToolbarParams())
-        isDrawing = true
-        listener.onDrawingModeChanged(isDrawing = true)
+    override fun onFinishRequested() = closeDrawing()
+
+    fun setFinishGestures(onBack: Boolean, onTwoFingerTap: Boolean) {
+        drawingView.finishOnBack = onBack
+        drawingView.finishOnTwoFingerTap = onTwoFingerTap
     }
 
-    private fun stopDrawing() {
+    fun closeDrawing() {
         if (!isDrawing) return
         removeView(drawingView)
         removeView(toolbar)
         isDrawing = false
-        showPenButton()
+        if (isPenButtonEnabled) showPenButton()
         listener.onDrawingModeChanged(isDrawing = false)
     }
 
@@ -129,7 +154,10 @@ class OverlayWindowController(
             setBackgroundResource(R.drawable.bg_pen_button)
             setPadding(padding, padding, padding, padding)
             contentDescription = context.getString(R.string.overlay_pen_button_description)
-            setOnClickListener { startDrawing() }
+            setOnClickListener {
+                listener.onPenButtonTapped()
+                openDrawing()
+            }
             setOnTouchListener(DraggableTouchListener(windowManager, penButtonParams))
         }
     }
@@ -149,11 +177,12 @@ class OverlayWindowController(
         }
     }
 
+    // Focusable (unlike the pen button) so the Back gesture reaches it and finishes drawing.
     private fun createDrawingParams() = WindowManager.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,
         ViewGroup.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
         PixelFormat.TRANSLUCENT,
     )
 

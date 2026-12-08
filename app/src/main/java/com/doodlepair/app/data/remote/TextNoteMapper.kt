@@ -40,6 +40,7 @@ internal object TextNoteMapper {
             text = text,
             position = NormalizedPoint(x.toFloat(), y.toFloat()),
             sizeRatio = sizeRatio.toFloat(),
+            createdAt = snapshot.child(CREATED_AT).getValue(Long::class.java),
         )
     }
 }

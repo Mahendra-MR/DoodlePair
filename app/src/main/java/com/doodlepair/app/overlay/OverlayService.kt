@@ -15,9 +15,13 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.doodlepair.app.R
 import com.doodlepair.app.analytics.AnalyticsEvent
+import com.doodlepair.app.analytics.DrawSource
 import com.doodlepair.app.appContainer
 import com.doodlepair.app.data.model.NormalizedPoint
 import com.doodlepair.app.data.model.PenStyle
+import com.doodlepair.app.data.model.ShortcutOption
+import com.doodlepair.app.data.model.ShortcutSettings
+import com.doodlepair.app.shortcut.DrawShortcutActivity
 import com.doodlepair.app.ui.MainActivity
 import com.doodlepair.app.ui.textnote.TextNoteActivity
 import com.doodlepair.app.util.runSuspendCatching
@@ -42,6 +46,7 @@ class OverlayService : LifecycleService(), OverlayWindowController.Listener {
     private var penColor = PenStyle.defaultColor
     private var penWidth = PenStyle.defaultWidth
     private var sessionStrokeCount = 0
+    private var shortcutSettings = ShortcutSettings()
 
     /** The stroke being drawn right now, or null between strokes; streamed to the partner. */
     private val liveStroke = MutableStateFlow<List<NormalizedPoint>?>(null)
@@ -56,15 +61,19 @@ class OverlayService : LifecycleService(), OverlayWindowController.Listener {
             stopSelf()
             return
         }
-        windowController = OverlayWindowController(this, this).also { it.showPenButton() }
+        windowController = OverlayWindowController(this, this)
         observePenStyle()
+        observeShortcutSettings()
         streamLiveStroke()
         analytics.log(AnalyticsEvent.FloatingPenStarted)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        if (intent?.action == ACTION_STOP) stopSelf()
+        when (intent?.action) {
+            ACTION_STOP -> stopSelf()
+            ACTION_TOGGLE -> toggleDrawing(DrawSource.fromValue(intent.getStringExtra(EXTRA_SOURCE)))
+        }
         return START_STICKY
     }
 
@@ -74,10 +83,13 @@ class OverlayService : LifecycleService(), OverlayWindowController.Listener {
             analytics.log(AnalyticsEvent.FloatingPenStopped)
         }
         _isRunning.value = false
+        _isDrawing.value = false
         super.onDestroy()
     }
 
     override fun onDrawingModeChanged(isDrawing: Boolean) {
+        _isDrawing.value = isDrawing
+        updateNotification(isDrawing)
         canvasJob?.cancel()
         canvasJob = if (isDrawing) observeCanvas() else null
         if (isDrawing) {
@@ -86,6 +98,10 @@ class OverlayService : LifecycleService(), OverlayWindowController.Listener {
             liveStroke.value = null
             analytics.log(AnalyticsEvent.DrawingSessionEnded(sessionStrokeCount))
         }
+    }
+
+    override fun onPenButtonTapped() {
+        analytics.log(AnalyticsEvent.DrawingOpened(DrawSource.PenButton))
     }
 
     override fun onStrokeProgress(points: List<NormalizedPoint>) {
@@ -148,6 +164,36 @@ class OverlayService : LifecycleService(), OverlayWindowController.Listener {
         }
     }
 
+    /** Shortcuts toggle: the same tap that opens drawing also finishes it. */
+    private fun toggleDrawing(source: DrawSource) {
+        // onCreate stops the service without the overlay permission, so there may be no windows.
+        if (!::windowController.isInitialized) return
+        if (windowController.isDrawingOpen) {
+            windowController.closeDrawing()
+        } else {
+            analytics.log(AnalyticsEvent.DrawingOpened(source))
+            windowController.openDrawing()
+        }
+    }
+
+    private fun updateNotification(isDrawing: Boolean) {
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(isDrawing))
+    }
+
+    private fun observeShortcutSettings() {
+        lifecycleScope.launch {
+            userPreferencesRepository.shortcutSettings.collect { settings ->
+                shortcutSettings = settings
+                windowController.setPenButtonEnabled(settings.isEnabled(ShortcutOption.FloatingPen))
+                windowController.setFinishGestures(
+                    onBack = settings.isEnabled(ShortcutOption.BackToFinish),
+                    onTwoFingerTap = settings.isEnabled(ShortcutOption.TwoFingerTapToFinish),
+                )
+                updateNotification(windowController.isDrawingOpen)
+            }
+        }
+    }
+
     private fun observePenStyle() {
         lifecycleScope.launch {
             userPreferencesRepository.penColor.collect { color ->
@@ -178,7 +224,7 @@ class OverlayService : LifecycleService(), OverlayWindowController.Listener {
 
     private fun startInForeground() {
         createNotificationChannel()
-        val notification = buildNotification()
+        val notification = buildNotification(isDrawing = false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
@@ -195,7 +241,7 @@ class OverlayService : LifecycleService(), OverlayWindowController.Listener {
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(isDrawing: Boolean): Notification {
         val openAppIntent = PendingIntent.getActivity(
             this,
             0,
@@ -208,27 +254,50 @@ class OverlayService : LifecycleService(), OverlayWindowController.Listener {
             Intent(this, OverlayService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val drawIntent = PendingIntent.getActivity(
+            this,
+            DRAW_REQUEST_CODE,
+            DrawShortcutActivity.newIntent(this, DrawSource.Notification),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_pen)
             .setContentTitle(getString(R.string.overlay_notification_title))
             .setContentText(getString(R.string.overlay_notification_text))
             .setContentIntent(openAppIntent)
-            .addAction(0, getString(R.string.overlay_notification_stop), stopIntent)
             .setOngoing(true)
-            .build()
+        if (shortcutSettings.isEnabled(ShortcutOption.NotificationButton)) {
+            val label = if (isDrawing) R.string.overlay_notification_finish else R.string.overlay_notification_draw
+            builder.addAction(0, getString(label), drawIntent)
+        }
+        return builder.addAction(0, getString(R.string.overlay_notification_stop), stopIntent).build()
     }
 
     companion object {
         private const val CHANNEL_ID = "floating_pen"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "com.doodlepair.app.action.STOP_OVERLAY"
+        private const val ACTION_TOGGLE = "com.doodlepair.app.action.TOGGLE_DRAWING"
+        private const val EXTRA_SOURCE = "source"
+        private const val DRAW_REQUEST_CODE = 1
         private const val LIVE_UPDATE_INTERVAL_MS = 100L
 
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
 
+        private val _isDrawing = MutableStateFlow(false)
+        val isDrawing: StateFlow<Boolean> = _isDrawing.asStateFlow()
+
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
+        }
+
+        /** Opens the drawing layer, or finishes it if open; starts the service first if needed. */
+        fun toggleDrawing(context: Context, source: DrawSource) {
+            val intent = Intent(context, OverlayService::class.java)
+                .setAction(ACTION_TOGGLE)
+                .putExtra(EXTRA_SOURCE, source.value)
+            ContextCompat.startForegroundService(context, intent)
         }
 
         fun stop(context: Context) {

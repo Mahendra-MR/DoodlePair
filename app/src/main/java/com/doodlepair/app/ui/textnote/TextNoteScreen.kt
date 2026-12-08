@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.doodlepair.app.R
+import com.doodlepair.app.data.model.QuickReactions
 import com.doodlepair.app.data.model.TextNote
 import com.doodlepair.app.ui.theme.DoodlePairTheme
 
@@ -58,6 +62,7 @@ fun TextNoteRoute(
         uiState = uiState,
         onTextChange = viewModel::onTextChange,
         onSend = viewModel::onSend,
+        onSendQuick = viewModel::onSendQuick,
         onDismiss = onClose,
     )
 }
@@ -68,6 +73,7 @@ fun TextNoteScreen(
     uiState: TextNoteUiState,
     onTextChange: (String) -> Unit,
     onSend: () -> Unit,
+    onSendQuick: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -96,6 +102,8 @@ fun TextNoteScreen(
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(text = stringResource(R.string.text_note_title), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(12.dp))
+                QuickReactionChips(enabled = !uiState.isSending, onSendQuick = onSendQuick)
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = uiState.text,
@@ -136,6 +144,20 @@ fun TextNoteScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuickReactionChips(enabled: Boolean, onSendQuick: (Int) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        QuickReactions.all.forEachIndexed { index, reaction ->
+            SuggestionChip(
+                onClick = { onSendQuick(index) },
+                label = { Text(reaction) },
+                enabled = enabled,
+            )
+        }
+    }
+}
+
 @Composable
 private fun SupportingText(uiState: TextNoteUiState) {
     val errorMessage = uiState.errorMessage
@@ -154,6 +176,7 @@ private fun TextNoteScreenPreview() {
             uiState = TextNoteUiState(text = "Miss you already"),
             onTextChange = {},
             onSend = {},
+            onSendQuick = {},
             onDismiss = {},
         )
     }

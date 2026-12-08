@@ -1,6 +1,9 @@
 package com.doodlepair.app.data.local
 
+import com.doodlepair.app.data.model.FadeOption
 import com.doodlepair.app.data.model.PenStyle
+import com.doodlepair.app.data.model.WallpaperBackground
+import com.doodlepair.app.data.model.ShortcutOption
 import com.doodlepair.app.testing.createTestPreferences
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -36,6 +39,19 @@ class UserPreferencesRepositoryTest {
     }
 
     @Test
+    fun `wallpaper look starts at the defaults and is saved`() = runTest {
+        val preferences = createTestPreferences(tmpFolder, backgroundScope)
+        assertEquals(WallpaperBackground.default, preferences.wallpaperBackground.first())
+        assertEquals(FadeOption.default, preferences.fadeOption.first())
+
+        preferences.saveWallpaperBackground(WallpaperBackground.GraphPaper)
+        preferences.saveFadeOption(FadeOption.OneWeek)
+
+        assertEquals(WallpaperBackground.GraphPaper, preferences.wallpaperBackground.first())
+        assertEquals(FadeOption.OneWeek, preferences.fadeOption.first())
+    }
+
+    @Test
     fun `pen colour and width are saved`() = runTest {
         val preferences = createTestPreferences(tmpFolder, backgroundScope)
 
@@ -44,6 +60,31 @@ class UserPreferencesRepositoryTest {
 
         assertEquals(PenStyle.colors[2], preferences.penColor.first())
         assertEquals(PenStyle.widths[0], preferences.penWidth.first())
+    }
+
+    @Test
+    fun `the display name is empty until one is saved`() = runTest {
+        val preferences = createTestPreferences(tmpFolder, backgroundScope)
+
+        assertEquals("", preferences.displayName.first())
+        preferences.saveDisplayName("Priya")
+        assertEquals("Priya", preferences.displayName.first())
+    }
+
+    @Test
+    fun `shortcuts start at their defaults and can be switched`() = runTest {
+        val preferences = createTestPreferences(tmpFolder, backgroundScope)
+
+        val defaults = preferences.shortcutSettings.first()
+        assertEquals(false, defaults.isEnabled(ShortcutOption.FloatingPen))
+        assertEquals(true, defaults.isEnabled(ShortcutOption.DoubleTapHome))
+
+        preferences.saveShortcut(ShortcutOption.FloatingPen, true)
+        preferences.saveShortcut(ShortcutOption.DoubleTapHome, false)
+
+        val saved = preferences.shortcutSettings.first()
+        assertEquals(true, saved.isEnabled(ShortcutOption.FloatingPen))
+        assertEquals(false, saved.isEnabled(ShortcutOption.DoubleTapHome))
     }
 
     @Test

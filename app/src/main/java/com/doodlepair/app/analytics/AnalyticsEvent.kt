@@ -25,6 +25,16 @@ sealed class AnalyticsEvent(val name: String, val params: Map<String, Any> = emp
 
     data object PairLeft : AnalyticsEvent("pair_left")
 
+    data class DrawingSaved(val succeeded: Boolean) :
+        AnalyticsEvent("drawing_saved", mapOf(PARAM_SUCCESS to succeeded.toString()))
+
+    data class QuickReactionSent(val reactionIndex: Int) :
+        AnalyticsEvent("quick_reaction_sent", mapOf(PARAM_REACTION_INDEX to reactionIndex.toLong()))
+
+    /** The drawing layer was opened, and by which shortcut. */
+    data class DrawingOpened(val source: DrawSource) :
+        AnalyticsEvent("drawing_opened", mapOf(PARAM_SOURCE to source.value))
+
     data object FloatingPenStarted : AnalyticsEvent("floating_pen_started")
 
     data object FloatingPenStopped : AnalyticsEvent("floating_pen_stopped")
@@ -59,6 +69,8 @@ sealed class AnalyticsEvent(val name: String, val params: Map<String, Any> = emp
         const val PARAM_STROKE_COUNT = "stroke_count"
         const val PARAM_COLOR_INDEX = "color_index"
         const val PARAM_SUCCESS = "success"
+        const val PARAM_SOURCE = "source"
+        const val PARAM_REACTION_INDEX = "reaction_index"
         const val PARAM_COUNT = "count"
         const val PARAM_LENGTH = "length"
         const val PARAM_WIDTH_INDEX = "width_index"
@@ -70,8 +82,24 @@ enum class PairMethod(val value: String) {
     Join("join"),
 }
 
+/** Ways the drawing layer can be opened. */
+enum class DrawSource(val value: String) {
+    PenButton("pen_button"),
+    HomeScreenDoubleTap("home_double_tap"),
+    QuickSettingsTile("quick_settings_tile"),
+    Notification("notification"),
+    Widget("widget"),
+    ;
+
+    companion object {
+        fun fromValue(value: String?): DrawSource = entries.firstOrNull { it.value == value } ?: PenButton
+    }
+}
+
 enum class JoinFailureReason(val value: String) {
     PairFull("pair_full"),
+    PairNotFound("pair_not_found"),
+    CodeTaken("code_taken"),
     Error("error"),
 }
 

@@ -9,6 +9,8 @@ data class TextNote(
     val position: NormalizedPoint,
     /** Text size as a fraction of the canvas width. */
     val sizeRatio: Float,
+    /** Server time it was saved; null until the server confirms. */
+    val createdAt: Long? = null,
 ) {
     companion object {
         const val MAX_LENGTH = 80

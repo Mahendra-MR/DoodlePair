@@ -113,12 +113,51 @@ class PairingViewModelTest {
     }
 
     @Test
-    fun `continuing from a new code reports it as a created pair`() = runTest {
+    fun `continuing from a new code starts a pair rather than joining one`() = runTest {
+        viewModel.onCreateSelected()
+        val code = state.code
+
+        viewModel.onJoin()
+
+        assertEquals(listOf(code), repository.createdCodes)
+        assertTrue(repository.joinedCodes.isEmpty())
+        assertEquals(AnalyticsEvent.PairJoined(PairMethod.Create), analytics.events.last())
+    }
+
+    @Test
+    fun `entering a code joins a pair rather than starting one`() = runTest {
+        viewModel.onJoinSelected()
+        viewModel.onCodeChange("K7QH2M")
+
+        viewModel.onJoin()
+
+        assertEquals(listOf("K7QH2M"), repository.joinedCodes)
+        assertTrue(repository.createdCodes.isEmpty())
+    }
+
+    @Test
+    fun `a code nobody has started shows the not found message`() = runTest {
+        repository.joinResult = JoinPairResult.PairNotFound
+        viewModel.onJoinSelected()
+        viewModel.onCodeChange("K7QH2M")
+
+        viewModel.onJoin()
+
+        assertEquals(R.string.error_pair_not_found, state.errorMessage)
+        assertEquals(
+            AnalyticsEvent.PairJoinFailed(PairMethod.Join, JoinFailureReason.PairNotFound),
+            analytics.events.last(),
+        )
+    }
+
+    @Test
+    fun `a new code that is already in use asks for another`() = runTest {
+        repository.createResult = JoinPairResult.CodeTaken
         viewModel.onCreateSelected()
 
         viewModel.onJoin()
 
-        assertEquals(AnalyticsEvent.PairJoined(PairMethod.Create), analytics.events.last())
+        assertEquals(R.string.error_code_taken, state.errorMessage)
     }
 
     @Test
